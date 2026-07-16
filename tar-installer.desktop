@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Instalador Tar.gz
+Comment=Instalador Gráfico Universal de Tar.gz para Linux
+Exec=tar-installer %f
+Icon=system-software-install
+Terminal=false
+Type=Application
+Categories=Utility;System;
+MimeType=application/gzip;application/x-tar;application/x-compressed-tar;
+StartupNotify=true

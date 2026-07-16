@@ -1,0 +1,3 @@
+#!/bin/bash
+# Wrapper ejecutable para iniciar la aplicacion de Python
+python3 /usr/share/tar-installer/main.py "$@"
