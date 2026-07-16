@@ -198,6 +198,60 @@ def obtener_estado_servicios(distro_id):
     return resultados
 
 
+def obtener_home_usuario():
+    """Detecta de forma robusta el home del usuario real (incluso si se ejecuta con sudo/pkexec)."""
+    if os.name == 'nt':
+        return os.environ.get("USERPROFILE", "")
+
+    real_user = os.environ.get("SUDO_USER")
+    if not real_user:
+        pkexec_uid = os.environ.get("PKEXEC_UID")
+        if pkexec_uid:
+            try:
+                import pwd
+                real_user = pwd.getpwuid(int(pkexec_uid)).pw_name
+            except Exception:
+                pass
+
+    if os.geteuid() == 0 and real_user and real_user != "root":
+        try:
+            import pwd
+            return pwd.getpwnam(real_user).pw_dir
+        except Exception:
+            pass
+    return os.path.expanduser("~")
+
+
+def obtener_ruta_escritorio():
+    """Detecta de forma robusta la ruta al Escritorio del usuario real (incluso si se ejecuta con sudo/pkexec)."""
+    if os.name == 'nt':
+        return os.path.join(os.environ.get("USERPROFILE", ""), "Desktop")
+
+    home_dir = obtener_home_usuario()
+
+    # Intentar obtener la configuración regional del Escritorio usando XDG
+    try:
+        config_file = os.path.join(home_dir, ".config", "user-dirs.dirs")
+        if os.path.exists(config_file):
+            with open(config_file, "r") as f:
+                for line in f:
+                    if line.startswith("XDG_DESKTOP_DIR="):
+                        val = line.strip().split("=", 1)[1].strip('"')
+                        val = val.replace("$HOME", home_dir).replace("${HOME}", home_dir)
+                        if os.path.exists(val):
+                            return val
+    except Exception:
+        pass
+
+    # Fallbacks comunes (Escritorio en español, Desktop en inglés)
+    for folder in ["Escritorio", "Desktop"]:
+        path = os.path.join(home_dir, folder)
+        if os.path.exists(path):
+            return path
+
+    return os.path.join(home_dir, "Desktop")
+
+
 class InstallWorker(QThread):
     log_signal = Signal(str)          
     status_signal = Signal(str)       
@@ -222,8 +276,16 @@ class InstallWorker(QThread):
             self.status_signal.emit("Extrayendo archivos...")
             self.log_signal.emit(f"Extrayendo '{os.path.basename(self.tar_path)}' en '{self.temp_dir}'...")
             
-            with tarfile.open(self.tar_path, "r:gz") as tar:
-                tar.extractall(path=self.temp_dir)
+            if self.tar_path.lower().endswith('.zip'):
+                import zipfile
+                with zipfile.ZipFile(self.tar_path, 'r') as zip_ref:
+                    zip_ref.extractall(self.temp_dir)
+            else:
+                try:
+                    subprocess.run(["tar", "-xf", self.tar_path, "-C", self.temp_dir], check=True)
+                except Exception:
+                    with tarfile.open(self.tar_path, "r") as tar:
+                        tar.extractall(path=self.temp_dir)
             self.log_signal.emit("Extracción completada con éxito.")
 
             archivos_extraidos = os.listdir(self.temp_dir)
@@ -255,6 +317,10 @@ class InstallWorker(QThread):
                 elif f in ["setup.py", "pyproject.toml"]:
                     script = os.path.join(working_dir, f)
                     install_type = "python"
+                    break
+                elif f == "PKGBUILD":
+                    script = os.path.join(working_dir, f)
+                    install_type = "pkgbuild"
                     break
 
             if install_type == "script":
@@ -297,15 +363,44 @@ class InstallWorker(QThread):
                     cmd = ["pkexec", "pip3", "install", "."] if os.name != 'nt' else ["pip", "install", "."]
                 self.run_command(cmd, working_dir)
 
+            elif install_type == "pkgbuild":
+                self.status_signal.emit("Compilando paquete Arch (makepkg)...")
+                cmd_build = ["makepkg", "--noconfirm", "--syncdeps"]
+                if os.name != 'nt' and os.geteuid() == 0:
+                    real_user = os.environ.get("SUDO_USER") or os.environ.get("USER")
+                    if real_user and real_user != "root":
+                        cmd_build = ["sudo", "-u", real_user, "makepkg", "--noconfirm", "--syncdeps"]
+                    else:
+                        self.log_signal.emit("ADVERTENCIA: No se puede ejecutar makepkg como root. Intentando...")
+                
+                self.run_command(cmd_build, working_dir)
+                
+                self.status_signal.emit("Instalando paquete compilado con pacman...")
+                archivos_generados = os.listdir(working_dir)
+                paquetes_compilados = [
+                    os.path.join(working_dir, f) for f in archivos_generados 
+                    if f.endswith(('.pkg.tar.zst', '.pkg.tar.xz'))
+                ]
+                
+                if not paquetes_compilados:
+                    raise Exception("No se encontró ningún paquete compilado (.pkg.tar.zst o .pkg.tar.xz) después de ejecutar makepkg.")
+                
+                for pkg in paquetes_compilados:
+                    self.log_signal.emit(f"Instalando {os.path.basename(pkg)}...")
+                    cmd_install = ["pkexec", "pacman", "-U", "--noconfirm", pkg]
+                    self.run_command(cmd_install, working_dir)
+
             else:
                 self.status_signal.emit("Extrayendo al escritorio...")
                 self.log_signal.emit("No se detectó un script de instalación estándar.")
                 
-                nombre_paquete = os.path.basename(self.tar_path).replace('.tar.gz', '').replace('.tgz', '')
-                desktop_path = os.path.expanduser("~/Desktop")
-                if os.name == 'nt':
-                    desktop_path = os.path.join(os.environ["USERPROFILE"], "Desktop")
+                nombre_paquete = os.path.basename(self.tar_path)
+                for ext in ['.tar.gz', '.tgz', '.tar.xz', '.txz', '.tar.zst', '.tzst', '.zip']:
+                    if nombre_paquete.lower().endswith(ext):
+                        nombre_paquete = nombre_paquete[:-len(ext)]
+                        break
                 
+                desktop_path = obtener_ruta_escritorio()
                 dest_dir = os.path.join(desktop_path, nombre_paquete)
                 os.makedirs(dest_dir, exist_ok=True)
                 
@@ -320,6 +415,79 @@ class InstallWorker(QThread):
                         shutil.copy2(s, d)
                 
                 self.log_signal.emit(f"Copiado exitoso en el Escritorio: '{dest_dir}'")
+
+                if os.name != 'nt':
+                    def es_ejecutable_elf(filepath):
+                        if not os.path.isfile(filepath) or filepath.endswith('.so') or '.so.' in filepath:
+                            return False
+                        try:
+                            with open(filepath, 'rb') as f_elf:
+                                return f_elf.read(4) == b'\x7fELF'
+                        except Exception:
+                            return False
+
+                    ejecutable = None
+                    for item in os.listdir(dest_dir):
+                        item_path = os.path.join(dest_dir, item)
+                        if es_ejecutable_elf(item_path):
+                            ejecutable = item_path
+                            break
+                    
+                    if not ejecutable:
+                        for root, dirs, files in os.walk(dest_dir):
+                            depth = root[len(dest_dir):].count(os.sep)
+                            if depth > 2:
+                                continue
+                            for f in files:
+                                f_path = os.path.join(root, f)
+                                if es_ejecutable_elf(f_path):
+                                    ejecutable = f_path
+                                    break
+                            if ejecutable:
+                                break
+
+                    if ejecutable:
+                        try:
+                            os.chmod(ejecutable, 0o755)
+                            self.log_signal.emit(f"Se detectó un ejecutable portátil: {os.path.basename(ejecutable)}")
+                            
+                            icono = "application-x-executable"
+                            for root, dirs, files in os.walk(dest_dir):
+                                depth = root[len(dest_dir):].count(os.sep)
+                                if depth > 2:
+                                    continue
+                                for f in files:
+                                    if f.lower().endswith(('.png', '.svg')) and any(k in f.lower() for k in ["icon", "logo", nombre_paquete.lower()]):
+                                        icono = os.path.join(root, f)
+                                        break
+                                if icono != "application-x-executable":
+                                    break
+                            
+                            home_dir = obtener_home_usuario()
+                            local_apps_path = os.path.join(home_dir, ".local", "share", "applications")
+                            os.makedirs(local_apps_path, exist_ok=True)
+                            
+                            desktop_file_path = os.path.join(local_apps_path, f"{nombre_paquete.lower()}.desktop")
+                            nombre_legible = nombre_paquete.replace('-', ' ').replace('_', ' ').title()
+                            
+                            contenido_desktop = f"""[Desktop Entry]
+Version=1.0
+Type=Application
+Name={nombre_legible}
+Comment=Aplicación portátil instalada automáticamente
+Exec="{ejecutable}"
+Path={dest_dir}
+Icon={icono}
+Terminal=false
+Categories=Utility;
+"""
+                            with open(desktop_file_path, "w") as df:
+                                df.write(contenido_desktop)
+                            
+                            os.chmod(desktop_file_path, 0o755)
+                            self.log_signal.emit(f"Acceso directo creado en el menú del sistema: {desktop_file_path}")
+                        except Exception as ex:
+                            self.log_signal.emit(f"Advertencia: No se pudo crear el acceso directo del menú. {ex}")
 
             self.status_signal.emit("Completado")
             self.finished_signal.emit(True, f"La instalación de '{os.path.basename(self.tar_path)}' finalizó correctamente.")
@@ -731,13 +899,16 @@ class SystemCleanerWorker(QThread):
         cache_bytes = 0
         orphans_count = 0
         logs_bytes = 0
+        user_cache_bytes = 0
 
         if os.name == 'nt' or self.distro_id == "generic":
             cache_bytes = 154 * 1024 * 1024  
             orphans_count = 8                
             logs_bytes = 42 * 1024 * 1024    
+            user_cache_bytes = 210 * 1024 * 1024
             self.log_signal.emit("[Simulación] Escaneando caché temporal del explorador... 154 MB")
             self.log_signal.emit("[Simulación] Escaneando registros de volcado antiguos... 42 MB")
+            self.log_signal.emit("[Simulación] Escaneando carpeta de caché del usuario... 210 MB")
         else:
             if self.options["cache"]:
                 self.log_signal.emit("Analizando carpeta de caché de paquetes...")
@@ -773,6 +944,13 @@ class SystemCleanerWorker(QThread):
                 if os.path.exists("/var/log"):
                     logs_bytes = self.get_dir_size("/var/log")
 
+            if self.options.get("user_cache"):
+                self.log_signal.emit("Analizando carpeta de caché del usuario (~/.cache)...")
+                home_dir = obtener_home_usuario()
+                path_user_cache = os.path.join(home_dir, ".cache")
+                if os.path.exists(path_user_cache):
+                    user_cache_bytes = self.get_dir_size(path_user_cache)
+
         total_bytes = 0
         res = {}
         if self.options["cache"]:
@@ -794,6 +972,12 @@ class SystemCleanerWorker(QThread):
         else:
             res["logs"] = "0 MB"
 
+        if self.options.get("user_cache"):
+            total_bytes += user_cache_bytes
+            res["user_cache"] = self.format_bytes(user_cache_bytes)
+        else:
+            res["user_cache"] = "0 MB"
+
         res["total"] = self.format_bytes(total_bytes)
         self.log_signal.emit(f"Análisis completado. Espacio total liberable estimado: {res['total']}.")
         self.finished_signal.emit(True, res)
@@ -811,6 +995,9 @@ class SystemCleanerWorker(QThread):
                 time.sleep(0.5)
             if self.options["logs"]:
                 self.log_signal.emit(" -> Vaciando archivos de logs antiguos... Hecho.")
+                time.sleep(0.5)
+            if self.options.get("user_cache"):
+                self.log_signal.emit(" -> Limpiando carpeta de caché del usuario... Hecho.")
                 time.sleep(0.5)
         else:
             if self.options["cache"]:
@@ -849,6 +1036,22 @@ class SystemCleanerWorker(QThread):
                 self.log_signal.emit("Rotando y reduciendo logs del sistema a 50MB...")
                 cmd = ["pkexec", "journalctl", "--vacuum-size=50M"]
                 self.run_silent_cmd(cmd)
+
+            if self.options.get("user_cache"):
+                self.log_signal.emit("Limpiando carpeta de caché del usuario (~/.cache)...")
+                home_dir = obtener_home_usuario()
+                path_user_cache = os.path.join(home_dir, ".cache")
+                if os.path.exists(path_user_cache):
+                    for item in os.listdir(path_user_cache):
+                        item_path = os.path.join(path_user_cache, item)
+                        try:
+                            if os.path.isdir(item_path):
+                                shutil.rmtree(item_path)
+                            else:
+                                os.remove(item_path)
+                        except Exception:
+                            pass
+                self.log_signal.emit(" -> Caché de usuario limpia... Hecho.")
 
         self.log_signal.emit("Mantenimiento y limpieza de disco finalizados correctamente.")
         self.finished_signal.emit(True, {"cleaned": "true"})

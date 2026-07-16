@@ -17,6 +17,8 @@ from installer import (
     obtener_informacion_hardware, obtener_porcentajes_recursos,
     obtener_lista_procesos, finalizar_proceso, obtener_estado_servicios
 )
+from locale_helper import tr
+
 
 class AreaArrastrarSoltar(QFrame):
     """Componente para la carga visual drag-and-drop de archivos .tar.gz."""
@@ -31,11 +33,11 @@ class AreaArrastrarSoltar(QFrame):
     def init_ui(self):
         layout = QVBoxLayout(self)
         
-        self.label_titulo = QLabel("Arrastra tu archivo .tar.gz aquí")
+        self.label_titulo = QLabel(tr("Arrastra tu archivo comprimido aquí"))
         self.label_titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label_titulo.setObjectName("DropTitle")
         
-        self.label_subtitulo = QLabel("Soporta scripts de instalación, makefiles o extracción directa")
+        self.label_subtitulo = QLabel(tr("Soporta .tar.gz, .tgz, .tar.xz, .txz, .tar.zst, .tzst y .zip"))
         self.label_subtitulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.label_subtitulo.setObjectName("DropSubtitle")
         
@@ -84,7 +86,7 @@ class AreaArrastrarSoltar(QFrame):
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
             ruta = event.mimeData().urls()[0].toLocalFile()
-            if ruta.endswith(('.tar.gz', '.tgz')):
+            if ruta.endswith(('.tar.gz', '.tgz', '.tar.xz', '.txz', '.tar.zst', '.tzst', '.zip')):
                 self.establecer_estilo_flotando()
                 event.acceptProposedAction()
 
@@ -102,7 +104,7 @@ class AreaArrastrarSoltar(QFrame):
 class VentanaPrincipal(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Linux Control Software Suite")
+        self.setWindowTitle(tr("TuxDash Linux Suite"))
         self.resize(950, 650)
         self.minimumSizeHint = lambda: (850, 580)
         
@@ -143,7 +145,7 @@ class VentanaPrincipal(QMainWindow):
         layout_sidebar.setSpacing(10)
 
         # Logo / Título del Sidebar
-        self.label_logo = QLabel("Software Suite")
+        self.label_logo = QLabel(tr("Software Suite"))
         self.label_logo.setObjectName("SidebarTitle")
         self.label_logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout_sidebar.addWidget(self.label_logo)
@@ -156,38 +158,38 @@ class VentanaPrincipal(QMainWindow):
         layout_sidebar.addWidget(linea)
 
         # Botones de navegación del Sidebar
-        self.btn_install = QPushButton("📥 Instalar .tar.gz")
+        self.btn_install = QPushButton(tr("📥 Instalar .tar.gz"))
         self.btn_install.setCheckable(True)
         self.btn_install.setChecked(True)
         self.btn_install.setObjectName("SidebarBtn")
         self.btn_install.setProperty("class", "SidebarButton")
 
-        self.btn_manage = QPushButton("📦 Gestor Paquetes")
+        self.btn_manage = QPushButton(tr("📦 Gestor Paquetes"))
         self.btn_manage.setCheckable(True)
         self.btn_manage.setObjectName("SidebarBtn")
         self.btn_manage.setProperty("class", "SidebarButton")
 
-        self.btn_clean = QPushButton("🧹 Limpieza Sistema")
+        self.btn_clean = QPushButton(tr("🧹 Limpieza Sistema"))
         self.btn_clean.setCheckable(True)
         self.btn_clean.setObjectName("SidebarBtn")
         self.btn_clean.setProperty("class", "SidebarButton")
 
-        self.btn_monitor = QPushButton("📊 Monitor Recursos")
+        self.btn_monitor = QPushButton(tr("📊 Monitor Recursos"))
         self.btn_monitor.setCheckable(True)
         self.btn_monitor.setObjectName("SidebarBtn")
         self.btn_monitor.setProperty("class", "SidebarButton")
 
-        self.btn_processes = QPushButton("☠️ Admin Procesos")
+        self.btn_processes = QPushButton(tr("☠️ Admin Procesos"))
         self.btn_processes.setCheckable(True)
         self.btn_processes.setObjectName("SidebarBtn")
         self.btn_processes.setProperty("class", "SidebarButton")
 
-        self.btn_services = QPushButton("⚙️ Servicios Sistema")
+        self.btn_services = QPushButton(tr("⚙️ Servicios Sistema"))
         self.btn_services.setCheckable(True)
         self.btn_services.setObjectName("SidebarBtn")
         self.btn_services.setProperty("class", "SidebarButton")
 
-        self.btn_info = QPushButton("ℹ️ Info / Acerca")
+        self.btn_info = QPushButton(tr("ℹ️ Info / Acerca"))
         self.btn_info.setCheckable(True)
         self.btn_info.setObjectName("SidebarBtn")
         self.btn_info.setProperty("class", "SidebarButton")
@@ -252,12 +254,12 @@ class VentanaPrincipal(QMainWindow):
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(15)
 
-        label_titulo = QLabel("Instalador de Paquetes Comprimidos")
+        label_titulo = QLabel(tr("Instalador de Paquetes Comprimidos"))
         label_titulo.setObjectName("HeaderLabel")
         layout.addWidget(label_titulo)
 
         layout_distro = QHBoxLayout()
-        label_distro = QLabel("Distribución objetivo de la instalación:")
+        label_distro = QLabel(tr("Distribución objetivo de la instalación:"))
         label_distro.setObjectName("LabelNormal")
         
         self.combobox_distro = QComboBox()
@@ -265,7 +267,7 @@ class VentanaPrincipal(QMainWindow):
             "Ubuntu / Debian / Linux Mint (Apt)",
             "Fedora / RHEL / CentOS (Dnf)",
             "Arch Linux / Manjaro (Pacman)",
-            "Otro / Solo Extraer"
+            tr("Otro / Solo Extraer")
         ])
         
         distro_id = self.os_info.get("id", "").lower()
@@ -289,13 +291,13 @@ class VentanaPrincipal(QMainWindow):
         self.area_drop.archivo_soltado.connect(self.iniciar_instalacion_tar)
         layout.addWidget(self.area_drop)
 
-        self.label_estado_tar = QLabel("Estado: Listo")
+        self.label_estado_tar = QLabel(tr("Estado: Listo"))
         self.label_estado_tar.setObjectName("StatusLabel")
         layout.addWidget(self.label_estado_tar)
 
         self.consola_tar = QTextEdit()
         self.consola_tar.setReadOnly(True)
-        self.consola_tar.setPlaceholderText("Logs de compilación e instalación en tiempo real...")
+        self.consola_tar.setPlaceholderText(tr("Logs de compilación e instalación en tiempo real..."))
         layout.addWidget(self.consola_tar)
 
         return vista
@@ -310,21 +312,21 @@ class VentanaPrincipal(QMainWindow):
         layout.setSpacing(15)
 
         layout_cabecera = QHBoxLayout()
-        label_titulo = QLabel("Administrador de Paquetes")
+        label_titulo = QLabel(tr("Administrador de Paquetes"))
         label_titulo.setObjectName("HeaderLabel")
         layout_cabecera.addWidget(label_titulo)
         layout_cabecera.addStretch()
 
-        self.btn_sys_update = QPushButton("🔄 Buscar Actualizaciones")
+        self.btn_sys_update = QPushButton(tr("🔄 Buscar Actualizaciones"))
         self.btn_sys_update.setProperty("class", "ActionButton")
         self.btn_sys_update.clicked.connect(lambda: self.ejecutar_accion_sistema("update_cache"))
 
-        self.btn_sys_upgrade = QPushButton("⚡ Actualizar Todo")
+        self.btn_sys_upgrade = QPushButton(tr("⚡ Actualizar Todo"))
         self.btn_sys_upgrade.setObjectName("BtnUpgrade")
         self.btn_sys_upgrade.setProperty("class", "ActionButton")
         self.btn_sys_upgrade.clicked.connect(lambda: self.ejecutar_accion_sistema("upgrade_all"))
 
-        self.btn_dist_upgrade = QPushButton("💻 Actualizar S.O.")
+        self.btn_dist_upgrade = QPushButton(tr("💻 Actualizar S.O."))
         self.btn_dist_upgrade.setObjectName("BtnDistUpgrade")
         self.btn_dist_upgrade.setProperty("class", "ActionButton")
         self.btn_dist_upgrade.clicked.connect(lambda: self.ejecutar_accion_sistema("upgrade_system"))
@@ -336,10 +338,10 @@ class VentanaPrincipal(QMainWindow):
 
         layout_search = QHBoxLayout()
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("🔍 Buscar paquete instalado por nombre...")
+        self.search_input.setPlaceholderText(tr("🔍 Buscar paquete instalado por nombre..."))
         self.search_input.textChanged.connect(self.filtrar_paquetes)
         
-        self.btn_recargar = QPushButton("🔄 Recargar Lista")
+        self.btn_recargar = QPushButton(tr("🔄 Recargar Lista"))
         self.btn_recargar.setStyleSheet("padding: 6px 12px;")
         self.btn_recargar.clicked.connect(self.recargar_lista_paquetes)
         
@@ -348,18 +350,18 @@ class VentanaPrincipal(QMainWindow):
         layout.addLayout(layout_search)
 
         self.tab_categorias = QTabBar()
-        self.tab_categorias.addTab("📥 Actualizaciones")
-        self.tab_categorias.addTab("🖥️ Aplicaciones")
-        self.tab_categorias.addTab("⚙️ Desarrollo")
-        self.tab_categorias.addTab("🗃️ Sistema")
-        self.tab_categorias.addTab("📦 Todo")
+        self.tab_categorias.addTab(tr("📥 Actualizaciones"))
+        self.tab_categorias.addTab(tr("🖥️ Aplicaciones"))
+        self.tab_categorias.addTab(tr("⚙️ Desarrollo"))
+        self.tab_categorias.addTab(tr("🗃️ Sistema"))
+        self.tab_categorias.addTab(tr("📦 Todo"))
         self.tab_categorias.setCurrentIndex(4) 
         self.tab_categorias.currentChanged.connect(self.filtrar_paquetes)
         layout.addWidget(self.tab_categorias)
 
         self.tabla = QTableWidget()
         self.tabla.setColumnCount(4)
-        self.tabla.setHorizontalHeaderLabels(["Nombre del Paquete", "Versión", "Estado", "Acciones"])
+        self.tabla.setHorizontalHeaderLabels([tr("Nombre del Paquete"), tr("Versión"), tr("Estado"), tr("Acciones")])
         self.tabla.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tabla.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.tabla.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -368,14 +370,31 @@ class VentanaPrincipal(QMainWindow):
         self.tabla.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.tabla)
 
-        self.label_estado_gestor = QLabel("Estado: Cargando lista de paquetes...")
+        self.label_estado_gestor = QLabel(tr("Estado: Cargando lista de paquetes..."))
         self.label_estado_gestor.setObjectName("StatusLabel")
         layout.addWidget(self.label_estado_gestor)
+
+        self.progress_bar_gestor = QProgressBar()
+        self.progress_bar_gestor.setFixedHeight(4)
+        self.progress_bar_gestor.setTextVisible(False)
+        self.progress_bar_gestor.setRange(0, 0)
+        self.progress_bar_gestor.setStyleSheet("""
+            QProgressBar {
+                background-color: transparent;
+                border: none;
+                height: 4px;
+            }
+            QProgressBar::chunk {
+                background-color: #6366f1;
+            }
+        """)
+        self.progress_bar_gestor.setVisible(True)
+        layout.addWidget(self.progress_bar_gestor)
 
         self.consola_gestor = QTextEdit()
         self.consola_gestor.setReadOnly(True)
         self.consola_gestor.setFixedHeight(100)
-        self.consola_gestor.setPlaceholderText("Logs de mantenimiento y operaciones en segundo plano...")
+        self.consola_gestor.setPlaceholderText(tr("Logs de mantenimiento y operaciones en segundo plano..."))
         layout.addWidget(self.consola_gestor)
 
         return vista
@@ -389,11 +408,11 @@ class VentanaPrincipal(QMainWindow):
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(15)
 
-        label_titulo = QLabel("Limpiador de Espacio en Disco")
+        label_titulo = QLabel(tr("Limpiador de Espacio en Disco"))
         label_titulo.setObjectName("HeaderLabel")
         layout.addWidget(label_titulo)
 
-        label_desc = QLabel("Libera espacio en el disco eliminando archivos de caché de software, logs obsoletos y dependencias huérfanas.")
+        label_desc = QLabel(tr("Libera espacio en el disco eliminando archivos de caché de software, logs obsoletos y dependencias huérfanas."))
         label_desc.setObjectName("LabelNormal")
         layout.addWidget(label_desc)
 
@@ -402,44 +421,50 @@ class VentanaPrincipal(QMainWindow):
         layout_options = QVBoxLayout(self.group_options)
         layout_options.setSpacing(10)
 
-        self.cb_cache = QCheckBox("🧹 Eliminar caché de descargas del Gestor de Paquetes")
+        self.cb_cache = QCheckBox(tr("🧹 Eliminar caché de descargas del Gestor de Paquetes"))
         self.cb_cache.setChecked(True)
-        self.cb_orphans = QCheckBox("📦 Desinstalar paquetes huérfanos del sistema (sin uso)")
+        self.cb_orphans = QCheckBox(tr("📦 Desinstalar paquetes huérfanos del sistema (sin uso)"))
         self.cb_orphans.setChecked(True)
-        self.cb_logs = QCheckBox("📄 Rotar y reducir archivos de registro (logs antiguos)")
+        self.cb_logs = QCheckBox(tr("📄 Rotar y reducir archivos de registro (logs antiguos)"))
         self.cb_logs.setChecked(True)
+        self.cb_user_cache = QCheckBox(tr("👤 Limpiar carpeta de caché del usuario (~/.cache)"))
+        self.cb_user_cache.setChecked(True)
 
         layout_options.addWidget(self.cb_cache)
         layout_options.addWidget(self.cb_orphans)
         layout_options.addWidget(self.cb_logs)
+        layout_options.addWidget(self.cb_user_cache)
         layout.addWidget(self.group_options)
 
         self.frame_res = QFrame()
         self.frame_res.setStyleSheet("background-color: #0b0f19; border: 1px dashed #334155; border-radius: 8px; padding: 15px;")
         layout_res = QVBoxLayout(self.frame_res)
         
-        self.label_res_cache = QLabel("• Caché de descargas: Pendiente de analizar")
+        self.label_res_cache = QLabel(tr("• Caché de descargas: Pendiente de analizar"))
         self.label_res_cache.setObjectName("LabelNormal")
-        self.label_res_orphans = QLabel("• Paquetes huérfanos: Pendiente de analizar")
+        self.label_res_orphans = QLabel(tr("• Paquetes huérfanos: Pendiente de analizar"))
         self.label_res_orphans.setObjectName("LabelNormal")
-        self.label_res_logs = QLabel("• Registros de logs: Pendiente de analizar")
+        self.label_res_logs = QLabel(tr("• Registros de logs: Pendiente de analizar"))
         self.label_res_logs.setObjectName("LabelNormal")
+        self.label_res_user_cache = QLabel(tr("• Caché del usuario: Pendiente de analizar"))
+        self.label_res_user_cache.setObjectName("LabelNormal")
 
-        self.label_res_total = QLabel("Espacio estimado recuperable: 0 MB")
+        self.label_res_total = QLabel(tr("Espacio estimado recuperable: 0 MB"))
         self.label_res_total.setStyleSheet("color: #38bdf8; font-size: 16px; font-weight: bold; margin-top: 10px;")
 
         layout_res.addWidget(self.label_res_cache)
         layout_res.addWidget(self.label_res_orphans)
         layout_res.addWidget(self.label_res_logs)
+        layout_res.addWidget(self.label_res_user_cache)
         layout_res.addWidget(self.label_res_total)
         layout.addWidget(self.frame_res)
 
         layout_buttons = QHBoxLayout()
-        self.btn_analizar = QPushButton("🔍 Analizar Sistema")
+        self.btn_analizar = QPushButton(tr("🔍 Analizar Sistema"))
         self.btn_analizar.setProperty("class", "ActionButton")
         self.btn_analizar.clicked.connect(self.analizar_sistema)
 
-        self.btn_limpiar = QPushButton("🧹 Ejecutar Limpieza")
+        self.btn_limpiar = QPushButton(tr("🧹 Ejecutar Limpieza"))
         self.btn_limpiar.setProperty("class", "ActionButton")
         self.btn_limpiar.setStyleSheet("background-color: #ef4444; border-color: #ef4444; color: white;")
         self.btn_limpiar.setEnabled(False) 
@@ -453,7 +478,7 @@ class VentanaPrincipal(QMainWindow):
         self.consola_limpieza = QTextEdit()
         self.consola_limpieza.setReadOnly(True)
         self.consola_limpieza.setFixedHeight(120)
-        self.consola_limpieza.setPlaceholderText("Logs del limpiador del sistema...")
+        self.consola_limpieza.setPlaceholderText(tr("Logs del limpiador del sistema..."))
         layout.addWidget(self.consola_limpieza)
 
         return vista
@@ -467,7 +492,7 @@ class VentanaPrincipal(QMainWindow):
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(20)
 
-        label_titulo = QLabel("Monitor de Hardware y Recursos")
+        label_titulo = QLabel(tr("Monitor de Hardware y Recursos"))
         label_titulo.setObjectName("HeaderLabel")
         layout.addWidget(label_titulo)
 
@@ -476,12 +501,12 @@ class VentanaPrincipal(QMainWindow):
         layout_hw = QGridLayout(frame_hw)
         layout_hw.setSpacing(10)
 
-        self.label_hw_cpu = QLabel(f"<b>CPU:</b> {self.hardware_info['cpu']}")
-        self.label_hw_cores = QLabel(f"<b>Núcleos:</b> {self.hardware_info['cores']}")
-        self.label_hw_ram = QLabel(f"<b>RAM Total:</b> {self.hardware_info['ram']}")
-        self.label_hw_disk = QLabel(f"<b>Disco Total:</b> {self.hardware_info['disk']}")
-        self.label_hw_kernel = QLabel(f"<b>Núcleo Kernel:</b> {self.hardware_info['kernel']}")
-        self.label_hw_uptime = QLabel(f"<b>Tiempo Encendido:</b> {self.hardware_info['uptime']}")
+        self.label_hw_cpu = QLabel(f"<b>{tr('CPU')}:</b> {self.hardware_info['cpu']}")
+        self.label_hw_cores = QLabel(f"<b>{tr('Núcleos')}:</b> {self.hardware_info['cores']}")
+        self.label_hw_ram = QLabel(f"<b>{tr('RAM Total')}:</b> {self.hardware_info['ram']}")
+        self.label_hw_disk = QLabel(f"<b>{tr('Disco Total')}:</b> {self.hardware_info['disk']}")
+        self.label_hw_kernel = QLabel(f"<b>{tr('Núcleo Kernel')}:</b> {self.hardware_info['kernel']}")
+        self.label_hw_uptime = QLabel(f"<b>{tr('Tiempo Encendido')}:</b> {self.hardware_info['uptime']}")
 
         for label in [self.label_hw_cpu, self.label_hw_cores, self.label_hw_ram, 
                       self.label_hw_disk, self.label_hw_kernel, self.label_hw_uptime]:
@@ -503,7 +528,7 @@ class VentanaPrincipal(QMainWindow):
 
         # CPU
         layout_cpu = QHBoxLayout()
-        label_cpu_txt = QLabel("Carga del Procesador (CPU):")
+        label_cpu_txt = QLabel(tr("Carga del Procesador (CPU):"))
         label_cpu_txt.setStyleSheet("color: #94a3b8; font-weight: bold; width: 180px;")
         self.pb_cpu = QProgressBar()
         self.pb_cpu.setRange(0, 100)
@@ -514,7 +539,7 @@ class VentanaPrincipal(QMainWindow):
 
         # RAM
         layout_ram = QHBoxLayout()
-        label_ram_txt = QLabel("Memoria RAM en uso:")
+        label_ram_txt = QLabel(tr("Memoria RAM en uso:"))
         label_ram_txt.setStyleSheet("color: #94a3b8; font-weight: bold; width: 180px;")
         self.pb_ram = QProgressBar()
         self.pb_ram.setRange(0, 100)
@@ -525,7 +550,7 @@ class VentanaPrincipal(QMainWindow):
 
         # Disco
         layout_disk = QHBoxLayout()
-        label_disk_txt = QLabel("Espacio usado en Disco (/) :")
+        label_disk_txt = QLabel(tr("Espacio usado en Disco (/) :"))
         label_disk_txt.setStyleSheet("color: #94a3b8; font-weight: bold; width: 180px;")
         self.pb_disk = QProgressBar()
         self.pb_disk.setRange(0, 100)
@@ -548,24 +573,24 @@ class VentanaPrincipal(QMainWindow):
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(15)
 
-        label_titulo = QLabel("Administrador de Procesos Activos")
+        label_titulo = QLabel(tr("Administrador de Procesos Activos"))
         label_titulo.setObjectName("HeaderLabel")
         layout.addWidget(label_titulo)
 
-        label_desc = QLabel("Supervisa el consumo de CPU y memoria de los procesos del sistema y cierra aplicaciones rebeldes.")
+        label_desc = QLabel(tr("Supervisa el consumo de CPU y memoria de los procesos del sistema y cierra aplicaciones rebeldes."))
         label_desc.setObjectName("LabelNormal")
         layout.addWidget(label_desc)
 
         # Barra de búsqueda
         self.search_process = QLineEdit()
-        self.search_process.setPlaceholderText("🔍 Filtrar procesos por nombre...")
+        self.search_process.setPlaceholderText(tr("🔍 Filtrar procesos por nombre..."))
         # Al escribir se filtrará sobre la marcha
         layout.addWidget(self.search_process)
 
         # Tabla de procesos
         self.tabla_proc = QTableWidget()
         self.tabla_proc.setColumnCount(5)
-        self.tabla_proc.setHorizontalHeaderLabels(["Nombre", "PID", "CPU (%)", "RAM (%)", "Acción"])
+        self.tabla_proc.setHorizontalHeaderLabels([tr("Nombre"), "PID", "CPU (%)", "RAM (%)", tr("Acción")])
         self.tabla_proc.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tabla_proc.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.tabla_proc.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -575,7 +600,7 @@ class VentanaPrincipal(QMainWindow):
         self.tabla_proc.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.tabla_proc)
 
-        self.label_estado_procesos = QLabel("Cargando lista de procesos...")
+        self.label_estado_procesos = QLabel(tr("Cargando lista de procesos..."))
         self.label_estado_procesos.setObjectName("StatusLabel")
         layout.addWidget(self.label_estado_procesos)
 
@@ -590,18 +615,18 @@ class VentanaPrincipal(QMainWindow):
         layout.setContentsMargins(25, 25, 25, 25)
         layout.setSpacing(15)
 
-        label_titulo = QLabel("Servicios de Sistema (Systemd)")
+        label_titulo = QLabel(tr("Servicios de Sistema (Systemd)"))
         label_titulo.setObjectName("HeaderLabel")
         layout.addWidget(label_titulo)
 
-        label_desc = QLabel("Controla el arranque, detención y reinicio de servicios clave del sistema operativo.")
+        label_desc = QLabel(tr("Controla el arranque, detención y reinicio de servicios clave del sistema operativo."))
         label_desc.setObjectName("LabelNormal")
         layout.addWidget(label_desc)
 
         # Tabla de servicios
         self.tabla_servicios = QTableWidget()
         self.tabla_servicios.setColumnCount(3)
-        self.tabla_servicios.setHorizontalHeaderLabels(["Servicio", "Estado", "Acciones"])
+        self.tabla_servicios.setHorizontalHeaderLabels([tr("Servicio"), tr("Estado"), tr("Acciones")])
         self.tabla_servicios.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.tabla_servicios.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.tabla_servicios.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -609,7 +634,7 @@ class VentanaPrincipal(QMainWindow):
         self.tabla_servicios.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(self.tabla_servicios)
 
-        self.label_estado_servicios = QLabel("Cargando estado de servicios...")
+        self.label_estado_servicios = QLabel(tr("Cargando estado de servicios..."))
         self.label_estado_servicios.setObjectName("StatusLabel")
         layout.addWidget(self.label_estado_servicios)
 
@@ -617,7 +642,7 @@ class VentanaPrincipal(QMainWindow):
         self.consola_servicios = QTextEdit()
         self.consola_servicios.setReadOnly(True)
         self.consola_servicios.setFixedHeight(100)
-        self.consola_servicios.setPlaceholderText("Logs del administrador de servicios systemd...")
+        self.consola_servicios.setPlaceholderText(tr("Logs del administrador de servicios systemd..."))
         layout.addWidget(self.consola_servicios)
 
         return vista
@@ -632,23 +657,23 @@ class VentanaPrincipal(QMainWindow):
         layout.setSpacing(20)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        label_titulo = QLabel("Linux Control Software Suite")
+        label_titulo = QLabel("TuxDash")
         label_titulo.setObjectName("HeaderLabel")
         label_titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label_titulo)
 
-        label_ver = QLabel("Versión 1.2.0 (Suite de Administración Extendida)")
+        label_ver = QLabel(tr("Versión 1.2.0 (Suite de Administración Extendida)"))
         label_ver.setStyleSheet("color: #6366f1; font-weight: bold; font-size: 14px;")
         label_ver.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label_ver)
 
-        label_desc = QLabel(
+        label_desc = QLabel(tr(
             "Esta herramienta proporciona un control gráfico completo sobre sistemas Linux,\n"
             "permitiendo realizar instalaciones de software, gestionar paquetes nativos del sistema,\n"
             "limpiar archivos obsoletos para ahorrar almacenamiento, monitorear el consumo de hardware,\n"
             "administrar procesos en ejecución y controlar servicios del sistema (systemd) en segundo plano.\n\n"
             "Desarrollado en Python con PySide6 y empaquetado nativamente para Linux."
-        )
+        ))
         label_desc.setStyleSheet("color: #94a3b8; font-size: 13px; line-height: 1.6;")
         label_desc.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label_desc)
@@ -660,7 +685,7 @@ class VentanaPrincipal(QMainWindow):
         layout_autor.setSpacing(10)
         layout_autor.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        label_autor_titulo = QLabel("Desarrollador / Autor")
+        label_autor_titulo = QLabel(tr("Desarrollador / Autor"))
         label_autor_titulo.setStyleSheet("color: #a855f7; font-weight: bold; font-size: 14px;")
         label_autor_titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout_autor.addWidget(label_autor_titulo)
@@ -795,6 +820,13 @@ class VentanaPrincipal(QMainWindow):
             }
             QComboBox:hover {
                 border-color: #6366f1;
+            }
+            QComboBox QAbstractItemView {
+                background-color: #1e293b;
+                color: #f8fafc;
+                selection-background-color: #4f46e5;
+                selection-color: #ffffff;
+                border: 1px solid #475569;
             }
             QLineEdit {
                 background-color: #1e293b;
@@ -971,8 +1003,8 @@ class VentanaPrincipal(QMainWindow):
     def matar_proceso_seleccionado(self, pid, name):
         confirmar = QMessageBox.question(
             self,
-            "Finalizar Tarea",
-            f"¿Estás seguro de que deseas forzar el cierre del proceso '{name}' (PID: {pid})?",
+            tr("Finalizar Tarea"),
+            f"{tr('¿Estás seguro de que deseas forzar el cierre del proceso')} '{name}' (PID: {pid})?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if confirmar == QMessageBox.StandardButton.No:
@@ -984,7 +1016,7 @@ class VentanaPrincipal(QMainWindow):
             # Forzar refresco inmediato de procesos
             self.actualizar_procesos_sistema()
         else:
-            QMessageBox.critical(self, "Error al finalizar proceso", msg)
+            QMessageBox.critical(self, tr("Error al finalizar proceso"), msg)
 
     # --- MONITOREO DE SERVICIOS ---
     def actualizar_servicios_sistema(self):
@@ -1086,6 +1118,7 @@ class VentanaPrincipal(QMainWindow):
         if self.hilo_lista and self.hilo_lista.isRunning():
             return
             
+        self.progress_bar_gestor.setVisible(True)
         self.label_estado_gestor.setText("Estado: Cargando lista de paquetes...")
         
         index_distro = self.combobox_distro.currentIndex()
@@ -1099,14 +1132,15 @@ class VentanaPrincipal(QMainWindow):
 
     @Slot(list)
     def mostrar_paquetes(self, paquetes):
+        self.progress_bar_gestor.setVisible(False)
         self.paquetes_totales = paquetes
         self.filtrar_paquetes()
         cant_actualizaciones = len([p for p in paquetes if p["upgradable"]])
-        self.label_estado_gestor.setText(f"Estado: Listo. {len(paquetes)} paquetes instalados, {cant_actualizaciones} desactualizados.")
         self.tab_categorias.setTabText(0, f"📥 Actualizaciones ({cant_actualizaciones})")
 
     @Slot(str)
     def mostrar_error_carga(self, error):
+        self.progress_bar_gestor.setVisible(False)
         self.label_estado_gestor.setText(f"Estado: Error al listar paquetes.")
         self.consola_gestor.append(f"[ERROR DE CARGA] {error}")
 
@@ -1137,7 +1171,13 @@ class VentanaPrincipal(QMainWindow):
             paquetes_filtrados.append(pkg)
             
         self.tabla.setRowCount(0)
-        for pkg in paquetes_filtrados:
+        
+        # Evitar lag y congelamiento limitando a los primeros 120 paquetes.
+        # Al buscar o filtrar, el número se reduce drásticamente de forma instantánea.
+        limite_filas = 120
+        paquetes_a_renderizar = paquetes_filtrados[:limite_filas]
+        
+        for pkg in paquetes_a_renderizar:
             row = self.tabla.rowCount()
             self.tabla.insertRow(row)
             
@@ -1209,14 +1249,26 @@ class VentanaPrincipal(QMainWindow):
             
             self.tabla.setCellWidget(row, 3, container_acciones)
 
+        cant_actualizaciones = len([p for p in self.paquetes_totales if p["upgradable"]])
+        if len(paquetes_filtrados) > limite_filas:
+            self.label_estado_gestor.setText(
+                f"Estado: Mostrando primeros {limite_filas} de {len(paquetes_filtrados)} paquetes (escribe para filtrar). "
+                f"{cant_actualizaciones} desactualizados."
+            )
+        else:
+            self.label_estado_gestor.setText(
+                f"Estado: Listo. {len(paquetes_filtrados)} paquetes mostrados. "
+                f"{cant_actualizaciones} desactualizados."
+            )
+
     # --- EJECUTAR ACCIÓN SOBRE PAQUETE INDIVIDUAL ---
     def ejecutar_accion_paquete(self, action_type, pkg_name):
         if action_type == "uninstall":
             confirmar = QMessageBox.question(
                 self, 
-                "Confirmar Desinstalación",
-                f"¿Estás seguro de que deseas desinstalar el paquete '{pkg_name}'?\n"
-                "Esta acción podría requerir privilegios de administrador.",
+                tr("Confirmar Desinstalación"),
+                f"{tr('¿Estás seguro de que deseas desinstalar el paquete')} '{pkg_name}'?\n"
+                f"{tr('Esta acción podría requerir privilegios de administrador.')}",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
             )
             if confirmar == QMessageBox.StandardButton.No:
@@ -1348,7 +1400,8 @@ class VentanaPrincipal(QMainWindow):
         opciones = {
             "cache": self.cb_cache.isChecked(),
             "orphans": self.cb_orphans.isChecked(),
-            "logs": self.cb_logs.isChecked()
+            "logs": self.cb_logs.isChecked(),
+            "user_cache": self.cb_user_cache.isChecked()
         }
 
         self.hilo_limpieza = SystemCleanerWorker("analyze", distro_seleccionada, opciones)
@@ -1359,9 +1412,8 @@ class VentanaPrincipal(QMainWindow):
     def limpiar_sistema(self):
         confirmar = QMessageBox.question(
             self,
-            "Confirmar Limpieza",
-            "¿Estás seguro de que deseas purgar los archivos seleccionados?\n"
-            "Esto liberará espacio en disco de forma permanente.",
+            tr("Confirmar Limpieza"),
+            tr("¿Estás seguro de que deseas purgar los archivos seleccionados?\nEsto liberará espacio en disco de forma permanente."),
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
         if confirmar == QMessageBox.StandardButton.No:
@@ -1379,7 +1431,8 @@ class VentanaPrincipal(QMainWindow):
         opciones = {
             "cache": self.cb_cache.isChecked(),
             "orphans": self.cb_orphans.isChecked(),
-            "logs": self.cb_logs.isChecked()
+            "logs": self.cb_logs.isChecked(),
+            "user_cache": self.cb_user_cache.isChecked()
         }
 
         self.hilo_limpieza = SystemCleanerWorker("clean", distro_seleccionada, opciones)
@@ -1397,10 +1450,11 @@ class VentanaPrincipal(QMainWindow):
     def finalizar_analisis_cleaner(self, exito, resultados):
         self.btn_analizar.setEnabled(True)
         if exito and resultados:
-            self.label_res_cache.setText(f"• Caché de descargas: {resultados['cache']}")
-            self.label_res_orphans.setText(f"• Paquetes huérfanos: {resultados['orphans']}")
-            self.label_res_logs.setText(f"• Registros de logs: {resultados['logs']}")
-            self.label_res_total.setText(f"Espacio estimado recuperable: {resultados['total']}")
+            self.label_res_cache.setText(f"• {tr('Caché de descargas')}: {resultados['cache']}")
+            self.label_res_orphans.setText(f"• {tr('Paquetes huérfanos')}: {resultados['orphans']}")
+            self.label_res_logs.setText(f"• {tr('Registros de logs')}: {resultados['logs']}")
+            self.label_res_user_cache.setText(f"• {tr('Caché del usuario')}: {resultados.get('user_cache', '0 MB')}")
+            self.label_res_total.setText(f"{tr('Espacio estimado recuperable: 0 MB').replace('0 MB', resultados['total'])}")
             self.btn_limpiar.setEnabled(True)
         else:
             self.consola_limpieza.append("[ERROR] El análisis falló.")
@@ -1410,11 +1464,12 @@ class VentanaPrincipal(QMainWindow):
         self.btn_analizar.setEnabled(True)
         self.btn_limpiar.setEnabled(False)
         if exito:
-            self.label_res_cache.setText("• Caché de descargas: 0 MB")
-            self.label_res_orphans.setText("• Paquetes huérfanos: 0 paquetes (0 MB)")
-            self.label_res_logs.setText("• Registros de logs: 0 MB")
-            self.label_res_total.setText("Espacio estimado recuperable: 0 MB")
-            QMessageBox.information(self, "Limpieza Completada", "Se han purgado con éxito todos los archivos temporales.")
+            self.label_res_cache.setText(f"• {tr('Caché de descargas')}: 0 MB")
+            self.label_res_orphans.setText(f"• {tr('Paquetes huérfanos')}: 0 paquetes (0 MB)")
+            self.label_res_logs.setText(f"• {tr('Registros de logs')}: 0 MB")
+            self.label_res_user_cache.setText(f"• {tr('Caché del usuario')}: 0 MB")
+            self.label_res_total.setText(f"{tr('Espacio estimado recuperable: 0 MB')}")
+            QMessageBox.information(self, tr("Limpieza Completada"), tr("Se han purgado con éxito todos los archivos temporales."))
         else:
             self.consola_limpieza.append("[ERROR] La limpieza falló.")
 

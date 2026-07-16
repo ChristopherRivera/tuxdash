@@ -11,9 +11,15 @@ __pycache__/
 # Compiled packages
 *.deb
 *.rpm
+*.pkg.tar.zst
 dist/
 build/
 
 # Temp folders
 tar_install_*
 tmp/
+pkg/
+src/
+
+# Verification files
+sha256sums.txt

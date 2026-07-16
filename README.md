@@ -2,13 +2,13 @@
 
 Una potente aplicación gráfica (GUI) universal escrita en **Python** y **PySide6** (Qt) diseñada para simplificar la administración, limpieza, monitoreo y mantenimiento de sistemas operativos basados en Linux.
 
-Este centro de control es especialmente amigable para usuarios principiantes y es compatible de forma nativa con distribuciones basadas en **Debian/Ubuntu**, **Fedora/RHEL**, y **Arch Linux** (incluyendo derivados como **CachyOS**, **EndeavourOS**, **Linux Mint**, **Pop!_OS**, entre otros).
+Este centro de control es especialmente amigable para usuarios principiantes y es compatible de forma nativa con distribuciones basadas en **Debian/Ubuntu** (como **Linux Mint**, **Pop!_OS**), **Fedora/RHEL**, y **Arch Linux** (incluyendo derivados como **CachyOS**, **EndeavourOS**).
 
 ---
 
 ## 🚀 Características Principales
 
-* **📥 Instalador asistido de archivos `.tar.gz`:** Olvídate de la terminal para instalar tarballs. Arrastra y suelta un archivo `.tar.gz` y la aplicación detectará automáticamente si contiene scripts de instalación (`install.sh`), Makefiles (`configure`/`make`) o paquetes de Python (`setup.py`) para instalarlos de forma asíncrona.
+* **📥 Instalador asistido de archivos `.tar.gz`:** Olvídate de la terminal para instalar tarballs. Arrastra y suelta un archivo `.tar.gz` y la aplicación detectará automáticamente si contiene scripts de instalación (`install.sh`), Makefiles (`configure`/`make`), paquetes de Python (`setup.py`) o recetas de Arch Linux (`PKGBUILD`) para compilarlos e instalarlos de forma asíncrona.
 * **📦 Gestor de Paquetes Nativos:** Busca, actualiza y desinstala paquetes del sistema. Incluye filtros por categorías (*Actualizaciones*, *Aplicaciones*, *Desarrollo* y *Sistema*) y herramientas de actualización global (`apt update`/`upgrade`, `pacman -Syu`, etc.).
 * **🧹 Limpiador de Sistema (Cleaner):** Analiza y limpia de forma segura archivos innecesarios en disco como la caché de descargas de paquetes, paquetes huérfanos sin uso y logs antiguos de journald.
 * **📊 Monitor de Recursos en Tiempo Real:** Dashboard gráfico con estadísticas dinámicas de consumo de **CPU**, **RAM** y **Almacenamiento**, junto con detalles técnicos del hardware (procesador, núcleos, uptime y kernel).
@@ -25,7 +25,7 @@ Dado que la aplicación requiere interactuar con el hardware y librerías gráfi
 
 * **En CachyOS / Arch Linux / Manjaro:**
   ```bash
-  sudo pacman -S python python-pyside6 python-psutil python-distro
+  sudo pacman -S python pyside6 python-psutil python-distro
   ```
 * **En Ubuntu / Debian / Linux Mint / Pop!_OS:**
   ```bash
@@ -38,7 +38,7 @@ Dado que la aplicación requiere interactuar con el hardware y librerías gráfi
 
 Una vez instaladas las dependencias, simplemente ejecuta el programa:
 ```bash
-python main.py
+python3 main.py
 ```
 
 ### Opción 2: Entorno Virtual (Aislado)
@@ -61,19 +61,39 @@ Si prefieres realizar pruebas de desarrollo sin modificar los paquetes del siste
 
 ---
 
-## 📦 Empaquetado para Distribución (.deb / .rpm)
+## 📦 Empaquetado para Distribución (.deb / .rpm / .pkg.tar.zst)
 
-Esta aplicación viene preconfigurada para compilarse en formatos de instalación nativa utilizando **`nfpm`**. El paquete resultante gestiona automáticamente la instalación de Python y todas sus dependencias.
+Esta aplicación viene preconfigurada para compilarse en formatos de instalación nativos utilizando **`nfpm`** y **`makepkg`**. El paquete resultante gestiona automáticamente la instalación de Python y todas sus dependencias.
 
-1. Instala la herramienta `nfpm` en tu sistema de compilación.
-2. Ejecuta el comando para compilar el paquete Debian (`.deb` para Ubuntu, Mint, Pop!_OS):
+### Compilación automatizada y firmas de seguridad (Recomendado)
+
+Dispones de un script en Bash `build-packages.sh` que verifica la sintaxis del código, genera todos los paquetes de distribución y crea las sumas de comprobación SHA256 de seguridad automáticamente.
+
+1. Asegúrate de tener instalado `nfpm` (y `makepkg` si estás en Arch/CachyOS).
+2. Ejecuta el script de compilación:
    ```bash
-   nfpm package --config nfpm.yaml --target tar-installer.deb
+   ./build-packages.sh
    ```
-3. Ejecuta el comando para compilar el paquete RedHat/Fedora (`.rpm`):
-   ```bash
-   nfpm package --config nfpm.yaml --target tar-installer.rpm
-   ```
+3. Esto generará en la carpeta raíz:
+   * **`tar-installer.deb`**: Paquete para distribuciones Debian/Ubuntu/Mint/Pop!_OS.
+   * **`tar-installer.rpm`**: Paquete para distribuciones Fedora/RHEL/CentOS.
+   * **`tar-installer-*.pkg.tar.zst`** (solo en Arch/CachyOS): Paquete nativo de Arch.
+   * **`sha256sums.txt`**: Sumas criptográficas SHA256 de seguridad para adjuntar a las Releases de GitHub.
+
+### Instalación de los paquetes locales
+
+* **En CachyOS / Arch Linux (Nativo):**
+  ```bash
+  sudo pacman -U tar-installer-*.pkg.tar.zst
+  ```
+* **En Ubuntu / Debian / Linux Mint:**
+  ```bash
+  sudo dpkg -i tar-installer.deb
+  ```
+* **En Fedora:**
+  ```bash
+  sudo dnf install ./tar-installer.rpm
+  ```
 
 El instalador colocará los ejecutables y archivos del sistema en las rutas estándar:
 * Binario ejecutable principal en `/usr/bin/tar-installer`

@@ -1,35 +1,38 @@
-# nfpm.yaml - Configuracion para empaquetado universal .deb y .rpm
-name: "tar-installer"
+# nfpm.yaml - Configuración para empaquetado universal .deb y .rpm de TuxDash
+name: "tuxdash"
 arch: "amd64"
 platform: "linux"
-version: "1.0.0"
+version: "1.2.0"
 section: "utils"
 priority: "optional"
-maintainer: "Christopher Rivera <cris@example.com>"
+maintainer: "Christopher Rivera <contacto@servitechnology.cl>"
 description: |
-  Instalador grafico universal de archivos tar.gz para Linux.
-  Permite arrastrar y soltar paquetes comprimidos para instalarlos con un solo clic.
-homepage: "https://github.com/ChristopherRivera/linux_helper"
+  TuxDash - Suite de control, optimización y mantenimiento de Linux.
+  Incluye instalador asistido de paquetes comprimidos, gestor de paquetes nativos,
+  limpiador de disco, administrador de tareas/procesos y control de servicios.
+homepage: "https://servitechnology.cl"
 license: "MIT"
 
 # Dependencias del paquete
 depends:
   - python3
-  - python3-pyside6
-  - python3-psutil
-  - python3-distro
+  - pyside6
+  - python-psutil
+  - python-distro
   - tar
   - gzip
 
 # Mapeo de archivos al sistema de archivos de destino
 contents:
-  - src: "tar-installer-wrapper"
-    dst: "/usr/bin/tar-installer"
+  - src: "tuxdash-wrapper"
+    dst: "/usr/bin/tuxdash"
     file_info:
       mode: 0755
   - src: "main.py"
-    dst: "/usr/share/tar-installer/main.py"
+    dst: "/usr/share/tuxdash/main.py"
   - src: "installer.py"
-    dst: "/usr/share/tar-installer/installer.py"
-  - src: "tar-installer.desktop"
-    dst: "/usr/share/applications/tar-installer.desktop"
+    dst: "/usr/share/tuxdash/installer.py"
+  - src: "locale_helper.py"
+    dst: "/usr/share/tuxdash/locale_helper.py"
+  - src: "tuxdash.desktop"
+    dst: "/usr/share/applications/tuxdash.desktop"

@@ -1,0 +1,11 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Name=TuxDash
+Comment=Suite de Control, Mantenimiento e Instalación para Linux
+Exec=tuxdash %f
+Icon=utilities-system-monitor
+Terminal=false
+Type=Application
+Categories=Utility;System;
+MimeType=application/gzip;application/x-tar;application/x-compressed-tar;application/x-xz;application/zstd;application/zip;
+StartupNotify=true
