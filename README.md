@@ -1,109 +1,110 @@
-# Linux Control Software Suite 🐧💼
+# TuxDash 🐧💼
 
-Una potente aplicación gráfica (GUI) universal escrita en **Python** y **PySide6** (Qt) diseñada para simplificar la administración, limpieza, monitoreo y mantenimiento de sistemas operativos basados en Linux.
+A powerful, universal graphical user interface (GUI) application written in **Python** and **PySide6** (Qt) designed to simplify administration, cleanup, monitoring, and maintenance of Linux-based operating systems.
 
-Este centro de control es especialmente amigable para usuarios principiantes y es compatible de forma nativa con distribuciones basadas en **Debian/Ubuntu** (como **Linux Mint**, **Pop!_OS**), **Fedora/RHEL**, y **Arch Linux** (incluyendo derivados como **CachyOS**, **EndeavourOS**).
-
----
-
-## 🚀 Características Principales
-
-* **📥 Instalador asistido de archivos `.tar.gz`:** Olvídate de la terminal para instalar tarballs. Arrastra y suelta un archivo `.tar.gz` y la aplicación detectará automáticamente si contiene scripts de instalación (`install.sh`), Makefiles (`configure`/`make`), paquetes de Python (`setup.py`) o recetas de Arch Linux (`PKGBUILD`) para compilarlos e instalarlos de forma asíncrona.
-* **📦 Gestor de Paquetes Nativos:** Busca, actualiza y desinstala paquetes del sistema. Incluye filtros por categorías (*Actualizaciones*, *Aplicaciones*, *Desarrollo* y *Sistema*) y herramientas de actualización global (`apt update`/`upgrade`, `pacman -Syu`, etc.).
-* **🧹 Limpiador de Sistema (Cleaner):** Analiza y limpia de forma segura archivos innecesarios en disco como la caché de descargas de paquetes, paquetes huérfanos sin uso y logs antiguos de journald.
-* **📊 Monitor de Recursos en Tiempo Real:** Dashboard gráfico con estadísticas dinámicas de consumo de **CPU**, **RAM** y **Almacenamiento**, junto con detalles técnicos del hardware (procesador, núcleos, uptime y kernel).
-* **☠️ Administrador de Procesos (Task Manager):** Listado interactivo de procesos ordenados por consumo de memoria. Incluye buscador y opción de finalización forzada de tareas (Kill) segura (con elevación de privilegios gráfica en caso de denegación de acceso).
-* **⚙️ Control de Servicios Systemd:** Verifica el estado activo/inactivo de servicios clave en segundo plano (e.g. `docker`, `ssh`, `bluetooth`, `NetworkManager`) con botones rápidos para iniciar, detener o reiniciar.
+This control center is particularly friendly for beginners and is natively compatible with distributions based on **Debian/Ubuntu** (such as **Linux Mint**, **Pop!_OS**), **Fedora/RHEL**, and **Arch Linux** (including derivatives like **CachyOS**, **EndeavourOS**).
 
 ---
 
-## 🛠️ Requisitos e Instalación
+## 🚀 Key Features
 
-### Opción 1: Instalación desde los repositorios de tu Distro (Recomendado)
+* **📥 Assisted `.tar.gz` Package Installer:** Forget about the terminal when installing tarballs. Drag and drop a `.tar.gz` archive, and the application will automatically detect if it contains installation scripts (`install.sh`), Makefiles (`configure`/`make`), Python packages (`setup.py`), or Arch Linux recipes (`PKGBUILD`) to compile and install them asynchronously.
+* **📦 Native Package Manager:** Search, update, and uninstall system packages. Includes category filters (*Updates*, *Applications*, *Development*, and *System*) and global update tools (`apt update`/`upgrade`, `pacman -Syu`, etc.).
+* **🧹 System Cleaner:** Safely scan and clean unnecessary disk files, such as package manager download caches, unused orphan packages, and old systemd journal logs.
+* **📊 Real-Time Resource Monitor:** A graphical dashboard with dynamic statistics for **CPU**, **RAM**, and **Storage** usage, along with hardware details (processor, cores, uptime, and kernel version).
+* **☠️ Active Process Manager (Task Manager):** An interactive list of running processes ordered by memory usage. Includes a search filter and a secure task termination (Kill) feature (utilizing graphical privilege elevation when access is denied).
+* **⚙️ Systemd Service Control:** Monitor the active/inactive status of key background system services (e.g. `docker`, `ssh`, `bluetooth`, `NetworkManager`) with quick buttons to start, stop, or restart.
 
-Dado que la aplicación requiere interactuar con el hardware y librerías gráficas, puedes instalar los requisitos de forma nativa desde la terminal de tu distribución:
+---
 
-* **En CachyOS / Arch Linux / Manjaro:**
+## 🛠️ Requirements & Installation
+
+### Option 1: Native Installation from your Distribution's Repositories (Recommended)
+
+Since the application interacts with system hardware and graphical libraries, you can install the dependencies natively via your distribution's terminal:
+
+* **On CachyOS / Arch Linux / Manjaro:**
   ```bash
   sudo pacman -S python pyside6 python-psutil python-distro
   ```
-* **En Ubuntu / Debian / Linux Mint / Pop!_OS:**
-  *(Nota: Debido a que PySide6 suele estar ausente o fragmentado en los repositorios APT de versiones LTS como Ubuntu 24.04, se recomienda encarecidamente utilizar la **Opción 2** con entorno virtual. En versiones más nuevas como Ubuntu 24.10+ puedes probar con):*
+* **On Ubuntu / Debian / Linux Mint / Pop!_OS:**
+  *(Note: Since PySide6 is often missing or split in LTS repositories like Ubuntu 24.04, it is highly recommended to use **Option 2** with a virtual environment. On newer versions like Ubuntu 24.10+, you can try):*
   ```bash
   sudo apt install python3 python3-pyside6.qtwidgets python3-psutil python3-distro
   ```
-* **En Fedora:**
+* **On Fedora:**
   ```bash
   sudo dnf install python3 python3-pyside6 python3-psutil python3-distro
   ```
 
-Una vez instaladas las dependencias, simplemente ejecuta el programa:
+Once dependencies are installed, simply run the application:
 ```bash
 python3 main.py
 ```
 
-### Opción 2: Entorno Virtual (Aislado)
+### Option 2: Isolated Virtual Environment (venv)
 
-Si prefieres realizar pruebas de desarrollo sin modificar los paquetes del sistema:
+If you prefer testing or developing without modifying your system's global Python packages:
 
-1. Crea y activa un entorno virtual de Python:
+1. Create and activate a Python virtual environment:
    ```bash
    python3 -m venv venv
    source venv/bin/activate
    ```
-2. Instala las dependencias listadas en `requirements.txt`:
+2. Install the dependencies listed in `requirements.txt`:
    ```bash
    pip install -r requirements.txt
    ```
-3. Ejecuta la aplicación:
+3. Run the application:
    ```bash
    python main.py
    ```
 
 ---
 
-## 📦 Empaquetado para Distribución (.deb / .rpm / .pkg.tar.zst)
+## 📦 Packaging for Distribution (.deb / .rpm / .pkg.tar.zst)
 
-Esta aplicación viene preconfigurada para compilarse en formatos de instalación nativos utilizando **`nfpm`** y **`makepkg`**. El paquete resultante gestiona automáticamente la instalación de Python y todas sus dependencias.
+This application is preconfigured to be packaged into native installation formats using **`nfpm`** and **`makepkg`**. The resulting packages automatically manage the installation of Python and all required dependencies.
 
-### Compilación automatizada y firmas de seguridad (Recomendado)
+### Automated Packaging and Security Signatures
 
-Dispones de un script en Bash `build-packages.sh` que verifica la sintaxis del código, genera todos los paquetes de distribución y crea las sumas de comprobación SHA256 de seguridad automáticamente.
+A Bash script `build-packages.sh` is provided to verify code syntax, build all distribution packages, and generate SHA256 verification sums automatically.
 
-1. Asegúrate de tener instalado `nfpm` (y `makepkg` si estás en Arch/CachyOS).
-2. Ejecuta el script de compilación:
+1. Ensure you have `nfpm` installed (and `makepkg` if you are on Arch/CachyOS).
+2. Execute the build script:
    ```bash
    ./build-packages.sh
    ```
-3. Esto generará en la carpeta raíz:
-   * **`tar-installer.deb`**: Paquete para distribuciones Debian/Ubuntu/Mint/Pop!_OS.
-   * **`tar-installer.rpm`**: Paquete para distribuciones Fedora/RHEL/CentOS.
-   * **`tar-installer-*.pkg.tar.zst`** (solo en Arch/CachyOS): Paquete nativo de Arch.
-   * **`sha256sums.txt`**: Sumas criptográficas SHA256 de seguridad para adjuntar a las Releases de GitHub.
+3. This will generate in the root directory:
+   * **`tuxdash.deb`**: Package for Debian/Ubuntu/Mint/Pop!_OS.
+   * **`tuxdash.rpm`**: Package for Fedora/RHEL/CentOS.
+   * **`tuxdash-*.pkg.tar.zst`** (only on Arch/CachyOS): Native package for Arch.
+   * **`sha256sums.txt`**: Cryptographic SHA256 verification sums to attach to GitHub Releases.
 
-### Instalación de los paquetes locales
+### Installing Local Packages
 
-* **En CachyOS / Arch Linux (Nativo):**
+* **On CachyOS / Arch Linux (Natively):**
   ```bash
-  sudo pacman -U tar-installer-*.pkg.tar.zst
+  sudo pacman -U tuxdash-*.pkg.tar.zst
   ```
-* **En Ubuntu / Debian / Linux Mint:**
+* **On Ubuntu / Debian / Linux Mint:**
   ```bash
-  sudo dpkg -i tar-installer.deb
+  sudo dpkg -i tuxdash.deb
   ```
-* **En Fedora:**
+* **On Fedora:**
   ```bash
-  sudo dnf install ./tar-installer.rpm
+  sudo dnf install ./tuxdash.rpm
   ```
 
-El instalador colocará los ejecutables y archivos del sistema en las rutas estándar:
-* Binario ejecutable principal en `/usr/bin/tar-installer`
-* Código de soporte en `/usr/share/tar-installer/`
-* Acceso directo de escritorio en `/usr/share/applications/tar-installer.desktop`
+The installer will place system files in standard directories:
+* Main binary wrapper: `/usr/bin/tuxdash`
+* Support source code: `/usr/share/tuxdash/`
+* Desktop shortcut: `/usr/share/applications/tuxdash.desktop`
 
 ---
 
-## 🔑 Gestión de Privilegios de Seguridad
-La aplicación cumple con los estándares de seguridad de Linux. En lugar de ejecutarse completa con privilegios de `root` (lo cual es una mala práctica para aplicaciones GUI), corre en el espacio de usuario. 
+## 🔑 Security and Privilege Management
 
-Cuando realizas una acción administrativa (como desinstalar un paquete, limpiar el disco o iniciar un servicio de sistema), la aplicación invoca comandos mediante **`pkexec`** (PolicyKit), lo que despliega la ventana gráfica estándar de tu distribución para ingresar de forma segura tu contraseña de administrador.
+The application adheres to Linux security standards. Instead of running the entire application as `root` (which is a dangerous practice for GUI applications), it runs in user space.
+
+When an administrative task is executed (such as uninstalling a package, cleaning system files, or managing services), the application invokes commands via **`pkexec`** (PolicyKit). This safely triggers your distribution's default graphical authentication dialog to enter your administrator password.

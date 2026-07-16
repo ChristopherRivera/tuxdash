@@ -23,13 +23,13 @@ if ! command -v nfpm &> /dev/null; then
 fi
 
 # Eliminar paquetes anteriores si existen para evitar basura
-rm -f tar-installer.deb tar-installer.rpm *.pkg.tar.zst
+rm -f tuxdash.deb tuxdash.rpm *.pkg.tar.zst
 
 echo "Compilando paquete Debian/Ubuntu (.deb)..."
-nfpm package --config nfpm.yaml --target tar-installer.deb
+nfpm package --config nfpm.yaml --target tuxdash.deb
 
 echo "Compilando paquete RedHat/Fedora (.rpm)..."
-nfpm package --config nfpm.yaml --target tar-installer.rpm
+nfpm package --config nfpm.yaml --target tuxdash.rpm
 
 if command -v makepkg &> /dev/null; then
     echo "Compilando paquete Arch Linux / CachyOS (.pkg.tar.zst)..."
@@ -47,7 +47,7 @@ fi
 echo -e "${GREEN}✓ Paquetes compilados correctamente.${NC}\n"
 
 echo -e "${BLUE}=== 3. Generando sumas de verificación SHA256 (Seguridad) ===${NC}"
-sha256sum tar-installer.deb tar-installer.rpm *.pkg.tar.zst > sha256sums.txt 2>/dev/null || sha256sum tar-installer.deb tar-installer.rpm > sha256sums.txt
+sha256sum tuxdash.deb tuxdash.rpm *.pkg.tar.zst > sha256sums.txt 2>/dev/null || sha256sum tuxdash.deb tuxdash.rpm > sha256sums.txt
 echo -e "${GREEN}✓ Sumas de verificación generadas en 'sha256sums.txt':${NC}"
 echo "--------------------------------------------------------"
 cat sha256sums.txt
@@ -55,8 +55,8 @@ echo "--------------------------------------------------------"
 
 echo -e "\n${GREEN}=== ¡Listo! Proceso terminado con éxito ===${NC}"
 echo "Ahora puedes subir de forma segura a las Releases de tu GitHub:"
-echo "  1. 'tar-installer.deb'"
-echo "  2. 'tar-installer.rpm'"
+echo "  1. 'tuxdash.deb'"
+echo "  2. 'tuxdash.rpm'"
 echo "  3. Paquetes '.pkg.tar.zst' (para Arch/CachyOS)"
 echo "  4. 'sha256sums.txt' (para que los usuarios verifiquen que los archivos no fueron alterados)"
 
