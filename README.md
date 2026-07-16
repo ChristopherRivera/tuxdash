@@ -28,8 +28,9 @@ Dado que la aplicación requiere interactuar con el hardware y librerías gráfi
   sudo pacman -S python pyside6 python-psutil python-distro
   ```
 * **En Ubuntu / Debian / Linux Mint / Pop!_OS:**
+  *(Nota: Debido a que PySide6 suele estar ausente o fragmentado en los repositorios APT de versiones LTS como Ubuntu 24.04, se recomienda encarecidamente utilizar la **Opción 2** con entorno virtual. En versiones más nuevas como Ubuntu 24.10+ puedes probar con):*
   ```bash
-  sudo apt install python3 python3-pyside6 python3-psutil python3-distro
+  sudo apt install python3 python3-pyside6.qtwidgets python3-psutil python3-distro
   ```
 * **En Fedora:**
   ```bash
