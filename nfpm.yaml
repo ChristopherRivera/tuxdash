@@ -30,6 +30,14 @@ overrides:
       - python3-distro
       - tar
       - gzip
+  archlinux:
+    depends:
+      - python
+      - pyside6
+      - python-psutil
+      - python-distro
+      - tar
+      - gzip
 
 # Mapeo de archivos al sistema de archivos de destino
 contents:

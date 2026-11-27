@@ -1,0 +1,49 @@
+name: Build & Release Linux Packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Python syntax
+        run: |
+          python3 -m py_compile main.py installer.py locale_helper.py
+
+      - name: Setup Go & install nFPM
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Install nfpm
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@latest
+
+      - name: Build .deb, .rpm and .pkg.tar.zst packages
+        run: |
+          chmod +x tuxdash-wrapper
+          nfpm package --config nfpm.yaml --packager deb --target tuxdash.deb
+          nfpm package --config nfpm.yaml --packager rpm --target tuxdash.rpm
+          nfpm package --config nfpm.yaml --packager archlinux --target tuxdash.pkg.tar.zst
+          sha256sum tuxdash.deb tuxdash.rpm tuxdash.pkg.tar.zst > sha256sums.txt
+          cat sha256sums.txt
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            tuxdash.deb
+            tuxdash.rpm
+            tuxdash.pkg.tar.zst
+            sha256sums.txt
