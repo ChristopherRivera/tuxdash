@@ -2,7 +2,7 @@
 name: "tuxdash"
 arch: "amd64"
 platform: "linux"
-version: "1.2.0"
+version: "1.2.1"
 section: "utils"
 priority: "optional"
 maintainer: "Christopher Rivera <contacto@servitechnology.cl>"
@@ -10,17 +10,26 @@ description: |
   TuxDash - Suite de control, optimización y mantenimiento de Linux.
   Incluye instalador asistido de paquetes comprimidos, gestor de paquetes nativos,
   limpiador de disco, administrador de tareas/procesos y control de servicios.
-homepage: "https://servitechnology.cl"
+homepage: "https://github.com/ChristopherRivera/tuxdash"
 license: "MIT"
 
-# Dependencias del paquete
-depends:
-  - python3
-  - pyside6
-  - python-psutil
-  - python-distro
-  - tar
-  - gzip
+# Dependencias específicas por formato de paquete
+overrides:
+  deb:
+    depends:
+      - python3
+      - python3-psutil
+      - python3-distro
+      - tar
+      - gzip
+  rpm:
+    depends:
+      - python3
+      - python3-pyside6
+      - python3-psutil
+      - python3-distro
+      - tar
+      - gzip
 
 # Mapeo de archivos al sistema de archivos de destino
 contents:

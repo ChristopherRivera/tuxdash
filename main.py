@@ -106,7 +106,7 @@ class VentanaPrincipal(QMainWindow):
         super().__init__()
         self.setWindowTitle(tr("TuxDash Linux Suite"))
         self.resize(950, 650)
-        self.minimumSizeHint = lambda: (850, 580)
+        self.setMinimumSize(850, 580)
         
         self.hilo_instalacion = None
         self.hilo_lista = None
@@ -584,7 +584,7 @@ class VentanaPrincipal(QMainWindow):
         # Barra de búsqueda
         self.search_process = QLineEdit()
         self.search_process.setPlaceholderText(tr("🔍 Filtrar procesos por nombre..."))
-        # Al escribir se filtrará sobre la marcha
+        self.search_process.textChanged.connect(self.actualizar_procesos_sistema)
         layout.addWidget(self.search_process)
 
         # Tabla de procesos
@@ -662,7 +662,7 @@ class VentanaPrincipal(QMainWindow):
         label_titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label_titulo)
 
-        label_ver = QLabel(tr("Versión 1.2.0 (Suite de Administración Extendida)"))
+        label_ver = QLabel(tr("Versión 1.2.1 (Suite de Administración Extendida)"))
         label_ver.setStyleSheet("color: #6366f1; font-weight: bold; font-size: 14px;")
         label_ver.setAlignment(Qt.AlignmentFlag.AlignCenter)
         layout.addWidget(label_ver)
@@ -1472,6 +1472,17 @@ class VentanaPrincipal(QMainWindow):
             QMessageBox.information(self, tr("Limpieza Completada"), tr("Se han purgado con éxito todos los archivos temporales."))
         else:
             self.consola_limpieza.append("[ERROR] La limpieza falló.")
+
+    def closeEvent(self, event):
+        if hasattr(self, "timer_monitoreo") and self.timer_monitoreo.isActive():
+            self.timer_monitoreo.stop()
+        for worker in [self.hilo_instalacion, self.hilo_lista, self.hilo_accion, self.hilo_limpieza, self.hilo_servicio]:
+            if worker and worker.isRunning():
+                worker.quit()
+                if not worker.wait(1500):
+                    worker.terminate()
+                    worker.wait(500)
+        event.accept()
 
 
 def main():

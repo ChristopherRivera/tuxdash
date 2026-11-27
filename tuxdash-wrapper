@@ -1,3 +1,2 @@
 #!/bin/bash
-# Wrapper ejecutable para iniciar TuxDash
-python3 /usr/share/tuxdash/main.py "$@"
+exec python3 /usr/share/tuxdash/main.py "$@"

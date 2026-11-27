@@ -1,0 +1,6 @@
+*.sh text eol=lf
+tuxdash-wrapper text eol=lf
+PKGBUILD text eol=lf
+*.desktop text eol=lf
+*.py text eol=lf
+*.yaml text eol=lf

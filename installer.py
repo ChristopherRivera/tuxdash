@@ -141,6 +141,89 @@ def obtener_lista_procesos():
         pass
     return procesos
 
+def _es_root_linux():
+    return os.name != 'nt' and hasattr(os, 'geteuid') and os.geteuid() == 0
+
+
+def maybe_pkexec(cmd):
+    """Antepone pkexec solo en Linux cuando el proceso no es ya root."""
+    if os.name == 'nt' or _es_root_linux():
+        return list(cmd)
+    if cmd and cmd[0] == "pkexec":
+        return list(cmd)
+    return ["pkexec"] + list(cmd)
+
+
+def obtener_usuario_real():
+    """Retorna (username, uid, gid) del usuario de escritorio cuando se corre bajo sudo/pkexec."""
+    if os.name == 'nt':
+        return None, None, None
+    try:
+        import pwd
+        real_user = os.environ.get("SUDO_USER")
+        if not real_user and os.environ.get("PKEXEC_UID"):
+            real_user = pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name
+        if real_user and real_user != "root":
+            pw = pwd.getpwnam(real_user)
+            return pw.pw_name, pw.pw_uid, pw.pw_gid
+    except Exception:
+        pass
+    return None, None, None
+
+
+def chown_usuario_real(path):
+    """Devuelve la propiedad de un archivo o carpeta al usuario real si se creó como root."""
+    if not _es_root_linux() or not os.path.exists(path):
+        return
+    _, uid, gid = obtener_usuario_real()
+    if uid is None:
+        return
+    try:
+        if os.path.isdir(path):
+            os.chown(path, uid, gid)
+            for root, dirs, files in os.walk(path):
+                for d in dirs:
+                    try:
+                        os.chown(os.path.join(root, d), uid, gid)
+                    except Exception:
+                        pass
+                for f in files:
+                    try:
+                        os.chown(os.path.join(root, f), uid, gid)
+                    except Exception:
+                        pass
+        else:
+            os.chown(path, uid, gid)
+    except Exception:
+        pass
+
+
+def extraer_seguro_zip(zip_path, dest_dir):
+    """Extrae un ZIP bloqueando ataques Zip Slip (rutas fuera de dest_dir)."""
+    import zipfile
+    dest_real = os.path.realpath(dest_dir)
+    with zipfile.ZipFile(zip_path, 'r') as zip_ref:
+        for member in zip_ref.infolist():
+            target_path = os.path.realpath(os.path.join(dest_real, member.filename))
+            if not (target_path == dest_real or target_path.startswith(dest_real + os.sep)):
+                raise Exception(f"Ruta insegura detectada en archivo ZIP: {member.filename}")
+        zip_ref.extractall(dest_real)
+
+
+def extraer_seguro_tar(tar_path, dest_dir):
+    """Extrae un archivo tar.* bloqueando path traversal (Tar Slip)."""
+    dest_real = os.path.realpath(dest_dir)
+    with tarfile.open(tar_path, "r:*") as tar:
+        for member in tar.getmembers():
+            target_path = os.path.realpath(os.path.join(dest_real, member.name))
+            if not (target_path == dest_real or target_path.startswith(dest_real + os.sep)):
+                raise Exception(f"Ruta insegura detectada en archivo TAR: {member.name}")
+        try:
+            tar.extractall(path=dest_real, filter="data")
+        except TypeError:
+            tar.extractall(path=dest_real)
+
+
 def finalizar_proceso(pid):
     """Intenta finalizar un proceso. Si falla por privilegios, utiliza pkexec kill en Linux."""
     try:
@@ -151,8 +234,8 @@ def finalizar_proceso(pid):
         if os.name != 'nt':
             # Intentar matar el proceso con permisos elevados de root gráficamente
             try:
-                subprocess.run(["pkexec", "kill", "-9", str(pid)], check=True)
-                return True, f"El proceso {pid} fue finalizado con privilegios de root (pkexec)."
+                subprocess.run(maybe_pkexec(["kill", "-9", str(pid)]), check=True)
+                return True, f"El proceso {pid} fue finalizado con privilegios de root."
             except Exception as e:
                 return False, f"No se pudo finalizar el proceso: Autorización denegada. ({e})"
         return False, "Acceso denegado: Se requiere ejecutar como Administrador en Windows."
@@ -277,15 +360,16 @@ class InstallWorker(QThread):
             self.log_signal.emit(f"Extrayendo '{os.path.basename(self.tar_path)}' en '{self.temp_dir}'...")
             
             if self.tar_path.lower().endswith('.zip'):
-                import zipfile
-                with zipfile.ZipFile(self.tar_path, 'r') as zip_ref:
-                    zip_ref.extractall(self.temp_dir)
+                extraer_seguro_zip(self.tar_path, self.temp_dir)
             else:
                 try:
-                    subprocess.run(["tar", "-xf", self.tar_path, "-C", self.temp_dir], check=True)
-                except Exception:
-                    with tarfile.open(self.tar_path, "r") as tar:
-                        tar.extractall(path=self.temp_dir)
+                    extraer_seguro_tar(self.tar_path, self.temp_dir)
+                except Exception as tar_err:
+                    # Fallback a tar del sistema solo para formatos como .tar.zst no soportados por tarfile stdlib
+                    if self.tar_path.lower().endswith(('.tar.zst', '.tzst')):
+                        subprocess.run(["tar", "-xf", self.tar_path, "-C", self.temp_dir], check=True)
+                    else:
+                        raise tar_err
             self.log_signal.emit("Extracción completada con éxito.")
 
             archivos_extraidos = os.listdir(self.temp_dir)
@@ -330,8 +414,9 @@ class InstallWorker(QThread):
                 
                 cmd = [script]
                 if os.name != 'nt' and self.needs_root(script):
-                    self.log_signal.emit("Se requiere autorización gráfica para instalar (pkexec)...")
-                    cmd = ["pkexec", script]
+                    if not _es_root_linux():
+                        self.log_signal.emit("Se requiere autorización gráfica para instalar (pkexec)...")
+                    cmd = maybe_pkexec([script])
                 self.run_command(cmd, working_dir)
 
             elif install_type == "autotools":
@@ -344,7 +429,7 @@ class InstallWorker(QThread):
                 self.run_command(["make"], working_dir)
                 
                 self.status_signal.emit("Instalando...")
-                cmd = ["pkexec", "make", "install"] if os.name != 'nt' else ["make", "install"]
+                cmd = maybe_pkexec(["make", "install"])
                 self.run_command(cmd, working_dir)
 
             elif install_type == "make":
@@ -352,26 +437,28 @@ class InstallWorker(QThread):
                 self.run_command(["make"], working_dir)
                 
                 self.status_signal.emit("Instalando en el sistema...")
-                cmd = ["pkexec", "make", "install"] if os.name != 'nt' else ["make", "install"]
+                cmd = maybe_pkexec(["make", "install"])
                 self.run_command(cmd, working_dir)
 
             elif install_type == "python":
                 self.status_signal.emit("Instalando módulo Python...")
                 if "setup.py" in contenido:
-                    cmd = ["pkexec", "python3", "setup.py", "install"] if os.name != 'nt' else ["python", "setup.py", "install"]
+                    cmd = maybe_pkexec(["python3", "setup.py", "install"]) if os.name != 'nt' else ["python", "setup.py", "install"]
                 else:
-                    cmd = ["pkexec", "pip3", "install", "."] if os.name != 'nt' else ["pip", "install", "."]
+                    cmd = maybe_pkexec(["pip3", "install", "."]) if os.name != 'nt' else ["pip", "install", "."]
                 self.run_command(cmd, working_dir)
 
             elif install_type == "pkgbuild":
                 self.status_signal.emit("Compilando paquete Arch (makepkg)...")
                 cmd_build = ["makepkg", "--noconfirm", "--syncdeps"]
-                if os.name != 'nt' and os.geteuid() == 0:
-                    real_user = os.environ.get("SUDO_USER") or os.environ.get("USER")
-                    if real_user and real_user != "root":
+                if _es_root_linux():
+                    real_user, _, _ = obtener_usuario_real()
+                    if real_user:
+                        os.chmod(self.temp_dir, 0o755)
+                        chown_usuario_real(self.temp_dir)
                         cmd_build = ["sudo", "-u", real_user, "makepkg", "--noconfirm", "--syncdeps"]
                     else:
-                        self.log_signal.emit("ADVERTENCIA: No se puede ejecutar makepkg como root. Intentando...")
+                        raise Exception("makepkg no permite compilar como root puro. Ejecuta TuxDash con tu usuario normal.")
                 
                 self.run_command(cmd_build, working_dir)
                 
@@ -387,7 +474,7 @@ class InstallWorker(QThread):
                 
                 for pkg in paquetes_compilados:
                     self.log_signal.emit(f"Instalando {os.path.basename(pkg)}...")
-                    cmd_install = ["pkexec", "pacman", "-U", "--noconfirm", pkg]
+                    cmd_install = maybe_pkexec(["pacman", "-U", "--noconfirm", pkg])
                     self.run_command(cmd_install, working_dir)
 
             else:
@@ -414,6 +501,7 @@ class InstallWorker(QThread):
                     else:
                         shutil.copy2(s, d)
                 
+                chown_usuario_real(dest_dir)
                 self.log_signal.emit(f"Copiado exitoso en el Escritorio: '{dest_dir}'")
 
                 if os.name != 'nt':
@@ -485,6 +573,7 @@ Categories=Utility;
                                 df.write(contenido_desktop)
                             
                             os.chmod(desktop_file_path, 0o755)
+                            chown_usuario_real(desktop_file_path)
                             self.log_signal.emit(f"Acceso directo creado en el menú del sistema: {desktop_file_path}")
                         except Exception as ex:
                             self.log_signal.emit(f"Advertencia: No se pudo crear el acceso directo del menú. {ex}")
@@ -559,7 +648,7 @@ class PackageListWorker(QThread):
             paquetes = []
             
             # 1. Caso Ubuntu / Debian (Apt)
-            if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop"]:
+            if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop", "kali", "zorin", "elementary"] or (self.distro_id not in ["arch", "manjaro", "cachyos", "endeavouros", "garuda", "artix", "fedora", "rhel", "centos", "rocky", "almalinux", "nobara"] and shutil.which("dpkg-query")):
                 cmd = ["dpkg-query", "-W", "-f=${Package};${Version};${Section}\n"]
                 process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 stdout, _ = process.communicate()
@@ -607,7 +696,7 @@ class PackageListWorker(QThread):
                             })
 
             # 2. Caso Arch Linux (Pacman)
-            elif self.distro_id in ["arch", "manjaro"]:
+            elif self.distro_id in ["arch", "manjaro", "cachyos", "endeavouros", "garuda", "artix"] or shutil.which("pacman"):
                 cmd = ["pacman", "-Q"]
                 process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 stdout, _ = process.communicate()
@@ -650,7 +739,7 @@ class PackageListWorker(QThread):
                         })
 
             # 3. Caso Fedora (Dnf)
-            elif self.distro_id in ["fedora", "rhel", "centos"]:
+            elif self.distro_id in ["fedora", "rhel", "centos", "rocky", "almalinux", "nobara"] or shutil.which("rpm"):
                 cmd = ["rpm", "-qa", "--qf", "%{NAME};%{VERSION};%{GROUP}\n"]
                 process = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 stdout, _ = process.communicate()
@@ -748,59 +837,60 @@ class PackageActionWorker(QThread):
         self.status_signal.emit("Preparando comandos...")
         cmd = []
 
-        if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop"]:
+        if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop", "kali", "zorin", "elementary"]:
             if self.action_type == "uninstall":
                 self.status_signal.emit(f"Desinstalando {self.target_pkg}...")
-                cmd = ["pkexec", "apt-get", "purge", "-y", self.target_pkg]
+                cmd = maybe_pkexec(["apt-get", "purge", "-y", self.target_pkg])
             elif self.action_type == "upgrade_single":
                 self.status_signal.emit(f"Actualizando {self.target_pkg}...")
-                cmd = ["pkexec", "apt-get", "install", "--only-upgrade", "-y", self.target_pkg]
+                cmd = maybe_pkexec(["apt-get", "install", "--only-upgrade", "-y", self.target_pkg])
             elif self.action_type == "update_cache":
                 self.status_signal.emit("Buscando actualizaciones...")
-                cmd = ["pkexec", "apt-get", "update"]
+                cmd = maybe_pkexec(["apt-get", "update"])
             elif self.action_type == "upgrade_all":
                 self.status_signal.emit("Instalando todas las actualizaciones...")
-                cmd = ["pkexec", "apt-get", "upgrade", "-y"]
+                cmd = maybe_pkexec(["apt-get", "upgrade", "-y"])
             elif self.action_type == "upgrade_system":
                 self.status_signal.emit("Ejecutando actualización de distribución...")
-                cmd = ["pkexec", "apt-get", "dist-upgrade", "-y"]
+                cmd = maybe_pkexec(["apt-get", "dist-upgrade", "-y"])
 
-        elif self.distro_id in ["arch", "manjaro"]:
+        elif self.distro_id in ["arch", "manjaro", "cachyos", "endeavouros", "garuda", "artix"]:
             if self.action_type == "uninstall":
                 self.status_signal.emit(f"Desinstalando {self.target_pkg}...")
-                cmd = ["pkexec", "pacman", "-Rns", "--noconfirm", self.target_pkg]
+                cmd = maybe_pkexec(["pacman", "-Rns", "--noconfirm", self.target_pkg])
             elif self.action_type == "upgrade_single":
                 self.status_signal.emit(f"Actualizando {self.target_pkg}...")
-                cmd = ["pkexec", "pacman", "-S", "--noconfirm", self.target_pkg]
+                cmd = maybe_pkexec(["pacman", "-S", "--noconfirm", self.target_pkg])
             elif self.action_type == "update_cache":
                 self.status_signal.emit("Buscando actualizaciones...")
-                cmd = ["pkexec", "pacman", "-Sy"]
+                cmd = maybe_pkexec(["pacman", "-Sy"])
             elif self.action_type == "upgrade_all" or self.action_type == "upgrade_system":
                 self.status_signal.emit("Actualizando sistema con Pacman...")
-                cmd = ["pkexec", "pacman", "-Syu", "--noconfirm"]
+                cmd = maybe_pkexec(["pacman", "-Syu", "--noconfirm"])
 
-        elif self.distro_id in ["fedora", "rhel", "centos"]:
+        elif self.distro_id in ["fedora", "rhel", "centos", "rocky", "almalinux", "nobara"]:
             if self.action_type == "uninstall":
                 self.status_signal.emit(f"Desinstalando {self.target_pkg}...")
-                cmd = ["pkexec", "dnf", "remove", "-y", self.target_pkg]
+                cmd = maybe_pkexec(["dnf", "remove", "-y", self.target_pkg])
             elif self.action_type == "upgrade_single":
                 self.status_signal.emit(f"Actualizando {self.target_pkg}...")
-                cmd = ["pkexec", "dnf", "upgrade", "-y", self.target_pkg]
+                cmd = maybe_pkexec(["dnf", "upgrade", "-y", self.target_pkg])
             elif self.action_type == "update_cache":
                 self.status_signal.emit("Buscando actualizaciones...")
-                cmd = ["pkexec", "dnf", "check-update"]
+                cmd = maybe_pkexec(["dnf", "check-update"])
             elif self.action_type == "upgrade_all" or self.action_type == "upgrade_system":
                 self.status_signal.emit("Actualizando sistema con Dnf...")
-                cmd = ["pkexec", "dnf", "upgrade", "-y"]
+                cmd = maybe_pkexec(["dnf", "upgrade", "-y"])
 
         if not cmd:
             self.finished_signal.emit(False, "Acción o distribución no soportada.")
             return
 
-        self.run_command(cmd)
+        allowed_codes = (0, 100) if ("dnf" in cmd and "check-update" in cmd) else (0,)
+        self.run_command(cmd, allowed_codes=allowed_codes)
         self.finished_signal.emit(True, "La acción en el sistema finalizó correctamente.")
 
-    def run_command(self, cmd):
+    def run_command(self, cmd, allowed_codes=(0,)):
         self.log_signal.emit(f"Ejecutando: {' '.join(cmd)}")
         process = subprocess.Popen(
             cmd,
@@ -817,7 +907,7 @@ class PackageActionWorker(QThread):
                 self.log_signal.emit(output.strip())
 
         rc = process.poll()
-        if rc != 0:
+        if rc not in allowed_codes:
             raise Exception(f"El comando falló con código de salida {rc}")
 
     def simular_accion_windows(self):
@@ -1003,12 +1093,12 @@ class SystemCleanerWorker(QThread):
             if self.options["cache"]:
                 self.log_signal.emit("Limpiando caché del gestor de paquetes...")
                 cmd = []
-                if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop"]:
-                    cmd = ["pkexec", "apt-get", "clean"]
-                elif self.distro_id in ["fedora", "rhel"]:
-                    cmd = ["pkexec", "dnf", "clean", "all"]
-                elif self.distro_id in ["arch", "manjaro"]:
-                    cmd = ["pkexec", "pacman", "-Scc", "--noconfirm"]
+                if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop", "kali", "zorin", "elementary"]:
+                    cmd = maybe_pkexec(["apt-get", "clean"])
+                elif self.distro_id in ["fedora", "rhel", "centos", "rocky", "almalinux", "nobara"]:
+                    cmd = maybe_pkexec(["dnf", "clean", "all"])
+                elif self.distro_id in ["arch", "manjaro", "cachyos", "endeavouros", "garuda", "artix"]:
+                    cmd = maybe_pkexec(["pacman", "-Scc", "--noconfirm"])
                 
                 if cmd:
                     self.run_silent_cmd(cmd)
@@ -1016,16 +1106,16 @@ class SystemCleanerWorker(QThread):
             if self.options["orphans"]:
                 self.log_signal.emit("Eliminando paquetes huérfanos del sistema...")
                 cmd = []
-                if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop"]:
-                    cmd = ["pkexec", "apt-get", "autoremove", "-y"]
-                elif self.distro_id in ["fedora", "rhel"]:
-                    cmd = ["pkexec", "dnf", "autoremove", "-y"]
-                elif self.distro_id in ["arch", "manjaro"]:
+                if self.distro_id in ["ubuntu", "debian", "linuxmint", "pop", "kali", "zorin", "elementary"]:
+                    cmd = maybe_pkexec(["apt-get", "autoremove", "-y"])
+                elif self.distro_id in ["fedora", "rhel", "centos", "rocky", "almalinux", "nobara"]:
+                    cmd = maybe_pkexec(["dnf", "autoremove", "-y"])
+                elif self.distro_id in ["arch", "manjaro", "cachyos", "endeavouros", "garuda", "artix"]:
                     try:
                         p_check = subprocess.Popen(["pacman", "-Qtdq"], stdout=subprocess.PIPE, text=True)
                         orphans = p_check.communicate()[0].strip().split()
                         if orphans:
-                            cmd = ["pkexec", "pacman", "-Rns", "--noconfirm"] + orphans
+                            cmd = maybe_pkexec(["pacman", "-Rns", "--noconfirm"] + orphans)
                     except:
                         pass
                 
@@ -1034,7 +1124,7 @@ class SystemCleanerWorker(QThread):
 
             if self.options["logs"]:
                 self.log_signal.emit("Rotando y reduciendo logs del sistema a 50MB...")
-                cmd = ["pkexec", "journalctl", "--vacuum-size=50M"]
+                cmd = maybe_pkexec(["journalctl", "--vacuum-size=50M"])
                 self.run_silent_cmd(cmd)
 
             if self.options.get("user_cache"):
@@ -1123,8 +1213,8 @@ class ServiceActionWorker(QThread):
         }
         self.status_signal.emit(f"{accion_verbos[self.action_type]} servicio {self.service_name}...")
         
-        # Comando usando pkexec para elevación gráfica de permisos
-        cmd = ["pkexec", "systemctl", self.action_type, f"{self.service_name}.service"]
+        # Comando usando pkexec solo si no somos ya root
+        cmd = maybe_pkexec(["systemctl", self.action_type, f"{self.service_name}.service"])
         self.log_signal.emit(f"Ejecutando: {' '.join(cmd)}")
         
         process = subprocess.Popen(

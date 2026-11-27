@@ -2,7 +2,7 @@
 # Mantenido para Linux Control Software Suite
 
 pkgname=tuxdash
-pkgver=1.2.0
+pkgver=1.2.1
 pkgrel=1
 pkgdesc="Suite de control, optimización, mantenimiento e instalación de paquetes para Linux"
 arch=('any')
